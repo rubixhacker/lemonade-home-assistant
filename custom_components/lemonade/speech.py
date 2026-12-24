@@ -326,7 +326,19 @@ async def stream_transcription_request(
     filename: str = "speech.wav",
 ) -> SpeechTranscriptionRequest:
     """Build a transcription request by buffering an audio stream."""
+    import io
+    import wave
+
     audio = b"".join([chunk async for chunk in stream])
+    # Home Assistant liefert rohes PCM (16 kHz, 16 Bit, mono): WAV-Header ergänzen
+    if not audio.startswith(b"RIFF"):
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes(audio)
+        audio = buffer.getvalue()
     return SpeechTranscriptionRequest(
         audio=audio,
         filename=filename,
